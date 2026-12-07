@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel do Motoboy - Brasa Dourada</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0F2E22;color:#fff;font-family:'Inter',Arial,sans-serif;padding:16px;padding-bottom:40px}
+.topo{text-align:center;padding:10px}
+.topo h1{font-size:26px}
+.topo p{color:#FDE68A;font-size:13px;margin-top:4px}
+.status{background:#fff;color:#111;border-radius:14px;padding:14px;display:flex;justify-content:space-between;margin:16px 0}
+.status b{font-size:20px;color:#0F2E22}
+.status span{font-size:11px;color:#64748B;text-transform:uppercase;font-weight:800}
+.card{background:#fff;color:#111;border-radius:18px;padding:16px;margin-bottom:14px;border-left:6px solid #F59E0B}
+.card.novo{border-left-color:#EF4444}
+.card h3{font-size:16px;line-height:1.4}
+.card p{font-size:13px;color:#475569;line-height:1.5;margin-top:6px}
+.endereco{background:#FEF3C7;padding:10px;border-radius:10px;margin-top:10px;font-weight:700;font-size:14px;line-height:1.4}
+.hora{font-size:11px;color:#94A3B8;margin-top:8px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.btns button{padding:13px;border:0;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer}
+.btn-aceitar{background:#0F2E22;color:#fff}
+.btn-aceitar.aceito{background:#F59E0B;color:#111}
+.btn-entregue{background:#25D366;color:#fff}
+.btn-maps{background:#fff;color:#111;border:1.5px solid #E2E8F0;width:100%;padding:12px;border-radius:12px;font-weight:800;margin-top:10px;cursor:pointer}
+.btn-limpar{background:transparent;color:#FCA5A5;border:1px solid #FCA5A5;padding:10px;border-radius:10px;width:100%;margin-top:16px;font-weight:700;cursor:pointer}
+.vazio{text-align:center;padding:40px 20px;color:#CBD5E1;line-height:1.6}
+.vazio span{font-size:48px}
+</style>
+</head>
+<body>
+<div class="topo"><h1>🏍️ Painel do Motoboy</h1><p>Brasa Dourada • Vila Piçarreira</p></div>
+<div class="status">
+<div><b id="qtd-pendente">0</b><br><span>Pendentes</span></div>
+<div><b id="qtd-aceitas">0</b><br><span>Aceitas</span></div>
+<div><b id="qtd-hoje">0</b><br><span>Entregues hoje</span></div>
+</div>
+<div style="background:#14532D;padding:12px;border-radius:12px;text-align:center;font-size:13px">🔔 Deixe essa página salva na tela inicial. O pedido chega pelo WhatsApp e aparece aqui.</div>
+<div id="lista" style="margin-top:16px"></div>
+<div class="vazio" id="vazio"><span>😴</span><br><br>Nenhum pedido no momento.<br>Quando chegar uma entrega, aparece aqui.</div>
+<button class="btn-limpar" onclick="limpar()">Limpar pedidos entregues</button>
+<script>
+const params = new URLSearchParams(window.location.search);
+const pedidoParam = params.get('pedido');
+if(pedidoParam){
+  try{
+    const novo = JSON.parse(decodeURIComponent(pedidoParam));
+    let lista = JSON.parse(localStorage.getItem('pedidos_brasa') || '[]');
+    if(!lista.find(p=>p.id===novo.id)){
+      lista.unshift(novo);
+      localStorage.setItem('pedidos_brasa', JSON.stringify(lista));
+      if(navigator.vibrate) navigator.vibrate([200,100,200]);
+      alert("🔴 NOVO PEDIDO CHEGOU!");
+    }
+    window.history.replaceState({}, '', window.location.pathname);
+  }catch(e){}
+}
+function render(){
+  let lista = JSON.parse(localStorage.getItem('pedidos_brasa') || '[]');
+  let ativos = lista.filter(p=>p.status!=='entregue');
+  document.getElementById('qtd-pendente').innerText = lista.filter(p=>p.status==='pendente').length;
+  document.getElementById('qtd-aceitas').innerText = lista.filter(p=>p.status==='aceito').length;
+  document.getElementById('qtd-hoje').innerText = lista.filter(p=>p.status==='entregue').length;
+  document.getElementById('vazio').style.display = ativos.length===0 ? 'block' : 'none';
+  document.getElementById('lista').innerHTML = ativos.map(p=>`
+    <div class="card ${p.status==='pendente'?'novo':''}">
+      <div style="display:flex;justify-content:space-between;gap:8px"><h3>${p.itens}</h3><span style="font-size:11px;background:${p.status==='pendente'?'#FEE2E2;color:#991B1B':'#FEF3C7;color:#92400E'};padding:4px 8px;border-radius:100px;font-weight:800;height:fit-content;white-space:nowrap">${p.status==='pendente'?'🔴 NOVO':'🟡 A CAMINHO'}</span></div>
+      <p>👤 <b>${p.nome}</b></p>
+      <div class="endereco">📍 ${p.endereco}</div>
+      <div class="hora">🕐 ${new Date(p.criadoEm).toLocaleString('pt-BR')} • #${p.id.slice(-4)}</div>
+      <div class="btns">
+        <button class="btn-aceitar ${p.status==='aceito'?'aceito':''}" onclick="aceitar('${p.id}')">${p.status==='aceito'?'✅ ACEITO':'🏍️ ACEITAR CORRIDA'}</button>
+        <button class="btn-entregue" onclick="entregar('${p.id}')">✅ ENTREGUE</button>
+      </div>
+      <button class="btn-maps" onclick="abrirMaps('${encodeURIComponent(p.endereco)}')">📍 ABRIR NO GOOGLE MAPS</button>
+    </div>
+  `).join('');
+}
+function salvar(lista){ localStorage.setItem('pedidos_brasa', JSON.stringify(lista)); render(); }
+function aceitar(id){ let l=JSON.parse(localStorage.getItem('pedidos_brasa')||'[]'); let p=l.find(x=>x.id===id); if(p) p.status='aceito'; salvar(l); }
+function entregar(id){ if(!confirm("Confirmar que entregou?")) return; let l=JSON.parse(localStorage.getItem('pedidos_brasa')||'[]'); let p=l.find(x=>x.id===id); if(p) p.status='entregue'; salvar(l); }
+function abrirMaps(e){ window.open(`https://maps.google.com/?q=${e}`, '_blank'); }
+function limpar(){ if(!confirm("Limpar todos os entregues?")) return; let l=JSON.parse(localStorage.getItem('pedidos_brasa')||'[]'); salvar(l.filter(p=>p.status!=='entregue')); }
+render();
+</script>
+</body>
+</html>
